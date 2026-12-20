@@ -112,7 +112,8 @@ wall-clock numbers when sizing user-facing latency. Both are honest; they answer
 For comparison the standardized bench measured 13,691 tok/s at 16k with int8 KV — the production
 nvfp4 cache prefills *faster* than the bench-mandated int8 configuration.
 
-**Concurrency ladder** (uniform parallel requests, 400 tokens each, wall-clock aggregate):
+**Concurrency ladder — shallow context** (uniform parallel requests, <500 tokens context per slot,
+wall-clock aggregate):
 
 | parallel slots | per-slot tok/s | aggregate tok/s |
 |---:|---:|---:|
@@ -121,9 +122,37 @@ nvfp4 cache prefills *faster* than the bench-mandated int8 configuration.
 | 4 | 151-160 | 602 |
 | 8 | 111-123 | **887** |
 
-Eight-way sharing costs each slot ~60% of solo speed but the card's total throughput roughly triples —
-for agent fleets, parallel slots beat serial speed. This is a single-user workstation recipe measured
-through 8 slots, not multi-tenant serving; do not extrapolate beyond that endpoint.
+**Concurrency at realistic agentic depth** — each slot carrying a full conversation, cache-warm
+continuation decode, measured 2026-12-20:
+
+| parallel slots | 32k ctx/slot per-slot | 32k aggregate | 64k ctx/slot per-slot | 64k aggregate |
+|---:|---:|---:|---:|---:|
+| 1 | 285 | 285 | 278 | 278 |
+| 2 | 199-227 | 398 | 175-177 | 350 |
+| 4 | 133-155 | **532** | 115-128 | **460** |
+| 8 | 84-102 | 671 | 50-52 | 398 ⚠ |
+
+The ⚠ row is the honest warning: at 64k×8 the aggregate *drops below the 4-slot number* — 540k
+resident tokens of KV squeeze the expert cache past the knee. **4 parallel deep-context agents is the
+practical sweet spot**; 8 shallow agents is fine; 8 deep agents is worse than 4.
+
+**Single-stream decode at depth** — one conversation, measured cache-warm continuation:
+
+| context depth | decode tok/s | ingest wall-clock |
+|---:|---:|---:|
+| shallow (<1k) | ~285-292 | — |
+| 33,801 | 285.5 | 1.8 s |
+| 67,505 | 277.6 | 3.1 s |
+| 258,202 (production cap) | **213.5** | 12.9 s |
+| 526,822 | **221.3** | 29.8 s |
+| ~870,000+ | **fails** | ingest cost blows up superlinearly; server dropped the request after ~20 min |
+
+Decode at depth holds remarkably — sparse attention keeps half a million tokens cheap to *read*.
+The wall is **ingest cost**, not decode: prefill attention compute grows superlinearly with depth, and
+past ~500k the ingestion time explodes. The recipe's 262,144 production cap sits comfortably inside
+the practical envelope; the checkpoint's 1M architectural ceiling is not practically reachable on
+this machine, exactly as the caveats warned. The deep probes past 262k used a test-only raised
+`max-context` — not the shipped config.
 
 **Real agentic ingestion** in production loops measures higher still — up to ~22,000 tok/s effective —
 because agentic turns reuse most of the prior prompt and the engine's prefix cache does the rest.
@@ -197,6 +226,8 @@ quality-per-memory tier) does **not** — its pinned expert pool alone exceeds 3
 - The community-preset row uses int8 KV and 66k context because the preset is fixed for
   cross-submitter comparability. Production nvfp4 measures faster — the bench row understates
   what this recipe actually does.
+- Deep-concurrency numbers are cache-warm continuation decode on repetitive-ish filler content;
+  they measure the engine's throughput envelope, not task quality at depth.
 
 ## Links
 
