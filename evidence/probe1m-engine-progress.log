@@ -1,0 +1,15 @@
+[server] s1 read  pp=87552/979829 19682t/s 5s
+[server] s1 read  pp=189696/979829 18636t/s 11s
+[server] s1 read  pp=277248/979829 17790t/s 17s
+[server] s1 read  pp=364800/979829 17009t/s 22s
+[server] s1 read  pp=437760/979829 16418t/s 28s
+[server] s1 read  pp=510720/979829 15856t/s 33s
+[server] s1 read  pp=583680/979829 15322t/s 39s
+[server] s1 read  pp=656640/979829 14819t/s 45s
+[server] s1 read  pp=715008/979829 14439t/s 50s
+[server] s1 read  pp=773376/979829 14075t/s 56s
+[server] s1 read  pp=831744/979829 13731t/s 62s
+[server] s1 read  pp=890112/979829 13404t/s 67s
+[server] s1 read  pp=948480/979829 13092t/s 73s
+[server] s1 done  pp=979829/0c 76.1s 12880t/s  tg=30 135.6t/s acc=75% dl=3.0  ttft=77.1s  end=length  hit=42.4%  pcie=0.0%
+[server] s1 done  pp=979851/979825c 0.1s  tg=400 182.6t/s acc=62% dl=2.4  ttft=0.2s  end=length  hit=72.1%  pcie=0.0%

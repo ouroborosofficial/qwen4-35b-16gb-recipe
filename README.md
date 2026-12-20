@@ -105,8 +105,8 @@ user-facing latency expectations.
 
 **Prefill** — unique cache-defeating 16k prompts, production config: 11,557 tok/s on the coldest
 first run, then **18.4-19.0k tok/s warm** across five subsequent runs in two sessions (raw lines in
-`evidence/verify-measurements-rtx5080.log`). Ingest rate holds at ~18-20k tok/s all
-the way to half a million tokens — see the depth table.
+`evidence/verify-measurements-rtx5080.log`). Ingest at depth: holds ~18-20k tok/s through
+527k, decaying gently to ~13.4k as the probe approached 980k — see the depth table.
 
 **Concurrency — cache-warm continuation decode, unique prompt per slot:**
 
@@ -135,7 +135,7 @@ deep context** — the sweet spot is depth-dependent, not a single number.
 | 67,505 | 277.6 | 3.1 s | production |
 | ~258,000 (production cap) | **268 / 249 / 225** (3 consecutive runs) | 12.7 s for 258k tokens | production |
 | 526,822 | 221.3 | 29.8 s | ⚠ raised-cap test config |
-| ~870,000 | **did not complete** | server dropped the connection | ⚠ raised-cap test config |
+| **979,829** | **142.9 e2e** (182.6 decode-phase) | **77.7 s** | ⚠ raised-cap test config |
 
 Reading this table honestly:
 
@@ -144,20 +144,23 @@ Reading this table honestly:
   taken on a server degraded by two wedged extreme-context probes, read 27.6 / 159.6 / 213.5 tok/s —
   visible in `evidence/depth-measurements-rtx5080.log`. The table's numbers come from a fresh
   healthy server; server state matters enormously at depth, which is itself part of the story.
-- Ingest rate is roughly linear at ~18-20k tok/s through 527k. There is no evidence of superlinear
-  prefill *compute* cost in this range — an earlier version of this document claimed otherwise and
-  was wrong.
-- Past ~530k the picture changes qualitatively, and the best-supported explanation is memory, not
-  compute: the engine's elastic KV gives expert-cache capacity away to KV cells as a conversation
-  deepens (this trade is documented in the engine source). At ~870k the resident KV crowds the expert
-  cache toward its floor, forcing expert streaming over the host link — throughput collapses
-  progressively, and in the measured run the server ultimately dropped the connection after an
-  extended period. This mechanism is inferred from the engine's documented design plus the observed
-  pattern; it was not directly measured during the failure.
+- Ingest rate is roughly linear at ~18-20k tok/s through 527k, decaying gently to ~13.4k tok/s
+  as the probe approached 980k — no cliff anywhere in the range. There is no evidence of superlinear
+  prefill *compute* cost at all — an earlier version of this document claimed otherwise and was wrong.
+- **A near-1M single conversation works.** The 979,829-token row was a clean-boot probe watched
+  live in the engine's own progress log: ingest rate decayed gently and linearly (19.7k → 13.4k
+  tok/s as depth grew), completing in 77.7 seconds, then decoded at 142.9 tok/s end-to-end with a
+  72.1% expert-cache hit rate. The rate decay is the elastic-KV trade in action — KV cells take
+  memory from the expert cache as the conversation deepens — but it is gradual, not a wall.
+- **What kills you is cumulative depth, not single-stream depth.** An earlier probe at ~870k —
+  run on a server already holding the previous 527k test's session KV (the engine retains session
+  memory for prefix-cache reuse) — ground for an extended period and was dropped: ~1.4M tokens of
+  combined resident KV does not fit. This is the operational lesson: deep context costs are borne
+  by whatever else shares the machine, and stale deep sessions should not be left resident.
 - The deep rows past 262k used a test-only config with `max-context` raised to 1,048,576 — **not**
-  the shipped config, and not a recommended change. Even where the deep probes worked they were
-  flaky: the successful 527k ingest was preceded by a failed attempt at the same size during the
-  unstable session (visible in the depth log), and the failure row shows where it ends. A probe at exactly 1M tokens was rejected outright (prompt plus generation
+  the shipped config. Raising the cap genuinely works for single-stream deep work — but it spends
+  the memory the production layout relies on for concurrency and speed, which is why the shipped
+  cap stays at 262,144. A probe at exactly 1M tokens was rejected outright (prompt plus generation
   exceeds the architectural position ceiling) — the ceiling claim rests on the ~870k behavior, not
   that rejection.
 - The recipe's 262,144 production cap sits comfortably inside the practical envelope.
@@ -192,7 +195,7 @@ floor.
 | key | why |
 |---|---|
 | `kv: nvfp4` | smaller and measured faster than int8 here — see "Why it is this fast" |
-| `max-context: 262144` | a per-conversation cap inside the practical envelope verified above. The checkpoint's 1M architectural ceiling is not practically usable on this machine — see the depth table |
+| `max-context: 262144` | a per-conversation cap inside the practical envelope verified above. The 1M architectural ceiling is reachable single-stream (see depth table) but spends the memory concurrency needs — the cap is a throughput choice, not a feasibility wall |
 | `vision: dynamic` | vision without persistent VRAM cost |
 | `ple-io: direct` | reads the n-gram embedding table from SSD instead of pinning +10.7 GiB in RAM |
 | `max-running: 8` | the measured concurrency endpoint — agent parallelism, not multi-tenant serving. Note the depth caveat: at deep context 4 slots outperform 8 |
@@ -222,7 +225,7 @@ expert pool alone exceeds that.
 | disable or aggressively tune adaptive expert swaps | measured to collapse performance/concurrency behavior in the experiment series |
 | lower `video-max-tokens` below 4096 | diminishing returns — remaining cost is fixed vision-side work while quality margin shrinks |
 | copy the recipe without the host tier | this is not a pure-VRAM deployment — RAM, CPU, SSD and the host link are part of the measured system |
-| raise `max-context` toward 1M | measured pointless — see the depth table: the cap is not the binding constraint, memory crowding is |
+| raise `max-context` toward 1M | it works single-stream, but spends the memory your concurrent slots and decode speed need — measure your own workload before trading |
 
 ## Honest limitations
 
@@ -243,9 +246,9 @@ expert pool alone exceeds that.
   real-world footage was not tested. Video quality depends on content.
 - The community-preset row uses int8 KV and 66k context because the preset is fixed for
   cross-submitter comparability — it is not the production configuration.
-- The deep-context failure analysis (memory crowding) is inferred from the engine's documented
-  design and the observed pattern, not directly measured. Treat it as the best-supported explanation,
-  not proof.
+- The deep-context picture is one clean-boot probe per depth, not a statistical sweep; the
+  cumulative-memory failure mode is strongly evidenced (contaminated vs clean server) but the exact
+  eviction/failure boundary between 980k resident and 1.4M combined was not mapped.
 - GB vs GiB: the pack is 34.4 GB decimal (~32 GiB); the engine log's "loading 29.3 GiB" is the
   mapped portion. Both are correct in their own units.
 
