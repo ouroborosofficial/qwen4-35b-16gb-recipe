@@ -1,8 +1,28 @@
 # Qwen4-35B-A3B at 300-810 tok/s on a single 16 GB GPU
 
+**Download the quant:** [sandpies/Qwen4-35B-A3B-Heretic-Calib-NVFP4-Basalt](https://huggingface.co/sandpies/Qwen4-35B-A3B-Heretic-Calib-NVFP4-Basalt) — 34.4 GB, NVFP4 weights, DFlash2 drafting in-pack, the pack this recipe was measured on. Sibling abliteration variants from the same pipeline — [OpenUncensored](https://huggingface.co/sandpies/Qwen4-35B-A3B-OpenUncensored-Calib-NVFP4-Basalt) and [Unbound](https://huggingface.co/sandpies/Qwen4-35B-A3B-Unbound-Calib-NVFP4-Basalt) — are the same architecture in the same format, so every performance number here carries over; only behavior differs. The upstream author's [official non-abliterated conversion](https://huggingface.co/jesdga/Qwen4-35B-A3B-Basalt) measures at parity in the hard-coding harness if you prefer it. Then the config below.
+
 **A production-measured recipe for running Qwen4-35B-A3B with full image and video input on one
 16 GB consumer GPU** — upstream [Basalt](https://github.com/jesdga95/basalt), NVIDIA Blackwell,
 host RAM as an expert tier. No cloud, no multi-GPU, no quantization beyond what the model ships.
+
+## The numbers
+
+| | measured on the reference host |
+|---|---:|
+| **decode — conversational** | **370 tok/s** |
+| **decode — structured / agentic output** | **810 tok/s** |
+| **decode — prose** | 298 tok/s |
+| **prefill, warm** | **~19k tok/s** at 16k prompts |
+| **context — production** | **262,144 tokens** — decode still 225-268 tok/s at full depth |
+| **context — maximum tested** | **~1M** — 979,829 tokens ingested in 78 s, decode 142.9 tok/s e2e (182.6 decode-phase) at depth |
+| **concurrency** | **861 tok/s** combined across 8 shallow agents · **460 tok/s** across 4 agents at 64k context each |
+| **input modalities** | text + image + video (screen recordings validated) |
+| **memory after load** | ~15.1 GiB VRAM + ~23 GiB RAM working set |
+| **hardware floor** | 16 GB Blackwell GPU · 32 GB RAM plausibly workable, 48+ recommended · NVMe |
+
+Decode rows are the fixture measurements explained below; every number traces to a raw log in
+[`evidence/`](evidence/).
 
 Two measurement methodologies appear throughout, and they answer different questions — both are used
 and labeled:
@@ -18,22 +38,7 @@ The standardized community-bench row (fixed int8-KV preset for cross-submitter c
 [`evidence/community-run-rtx5080.json`](evidence/community-run-rtx5080.json). All other raw
 measurement logs are in [`evidence/`](evidence/).
 
-| measure | production config | standardized bench (int8 preset) |
-|---|---:|---:|
-| decode, conversational (fixture) | **370.1 tok/s** | 363.3 tok/s |
-| decode, structured/JSON (fixture) | **809.8 tok/s** | 846.9 tok/s |
-| decode, prose (fixture) | **297.8 tok/s** | 302.0 tok/s |
-| prefill, 16k unique prompts | **~18.4-19.0k tok/s warm** (11.6k coldest run) | 13,691 tok/s |
-| prefill, 64k | — | 18,332 tok/s |
-| concurrency, 8 parallel slots shallow | **861 tok/s aggregate** | — |
-| production context | **262,144 tokens** | (bench preset: 66k) |
-| modalities | text + image + video | |
-| pack | 34.4 GB NVFP4 (heretic abliterated, DFlash2 in-pack) | |
-| memory after load | ~15.1 GiB VRAM + ~23 GiB RAM working set | |
-
-Production and bench decode rows overlap within noise — the fixture distributions dominate decode
-speed, not the KV format. The bench row's value is cross-hardware comparability, not a ceiling on
-what the production config does. Validated 2026-12-20 on: RTX 5080 16 GB (360 W), Ryzen 9 9950X3D,
+Validated 2026-12-20 on: RTX 5080 16 GB (360 W), Ryzen 9 9950X3D,
 62 GiB RAM, Windows 11, upstream Basalt v0.10.0-class binary.
 
 ## Quickstart
@@ -84,6 +89,25 @@ advantage upstream Basalt already has:
    part of the serving system.
 
 ## Measured detail: decode shapes, prefill, concurrency, depth
+
+The standardized-bench comparison — production rows vs the fixed int8 preset row:
+
+| measure | production config | standardized bench (int8 preset) |
+|---|---:|---:|
+| decode, conversational (fixture) | **370.1 tok/s** | 363.3 tok/s |
+| decode, structured/JSON (fixture) | **809.8 tok/s** | 846.9 tok/s |
+| decode, prose (fixture) | **297.8 tok/s** | 302.0 tok/s |
+| prefill, 16k unique prompts | **~18.4-19.0k tok/s warm** (11.6k coldest run) | 13,691 tok/s |
+| prefill, 64k | — | 18,332 tok/s |
+| concurrency, 8 parallel slots shallow | **861 tok/s aggregate** | — |
+| production context | **262,144 tokens** | (bench preset: 66k) |
+| modalities | text + image + video | |
+| pack | 34.4 GB NVFP4 (heretic abliterated, DFlash2 in-pack) | |
+| memory after load | ~15.1 GiB VRAM + ~23 GiB RAM working set | |
+
+Production and bench decode rows overlap within noise — the fixture distributions dominate decode
+speed, not the KV format. The bench row's value is cross-hardware comparability, not a ceiling on
+what the production config does.
 
 All measurements 2026-12-20 on the reference host; raw logs in `evidence/`. Methodology disclosures
 that apply throughout this section: filler content is repetitive technical prose (which inflates
