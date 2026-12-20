@@ -182,7 +182,7 @@ That figure is cache-assisted by design; the cold numbers above are the honest f
 | key | why |
 |---|---|
 | `kv: nvfp4` | the context enabler — see above |
-| `max-context: 262144` | a per-conversation cap, not a static allocation; the KV pool is elastic. The checkpoint's architectural ceiling (1M positions) is untested on 16 GB and not claimed |
+| `max-context: 262144` | a per-conversation cap, not a static allocation; the KV pool is elastic. The checkpoint's 1M architectural ceiling is measured-impractical on 16 GB (ingest cost blows up — see depth table) and not claimed |
 | `vision: dynamic` | vision without persistent VRAM cost |
 | `ple-io: direct` | reads the n-gram embedding table from SSD instead of pinning +10.7 GiB in RAM |
 | `max-running: 8` | the measured concurrency endpoint — agent parallelism, not multi-tenant serving |
