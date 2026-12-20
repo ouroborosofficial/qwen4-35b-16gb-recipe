@@ -23,7 +23,7 @@ measurement logs are in [`evidence/`](evidence/).
 | decode, conversational (fixture) | **370.1 tok/s** | 363.3 tok/s |
 | decode, structured/JSON (fixture) | **809.8 tok/s** | 846.9 tok/s |
 | decode, prose (fixture) | **297.8 tok/s** | 302.0 tok/s |
-| prefill, 16k unique prompts | **~19,000 tok/s warm** (11.6k first run) | 13,691 tok/s |
+| prefill, 16k unique prompts | **~18.4-19.0k tok/s warm** (11.6k coldest run) | 13,691 tok/s |
 | prefill, 64k | — | 18,332 tok/s |
 | concurrency, 8 parallel slots shallow | **861 tok/s aggregate** | — |
 | production context | **262,144 tokens** | (bench preset: 66k) |
@@ -50,7 +50,8 @@ what the production config does. Validated 2026-12-20 on: RTX 5080 16 GB (360 W)
    basalt serve --config basalt_config.json
    ```
 
-4. Wait ~30-60 s for load (15-20 s of weight streaming on the reference host), then
+4. Wait for load — the engine reported ready in 21 s on the reference host (16 s of weight
+   streaming); allow up to a minute for a cold start, then
    `curl http://127.0.0.1:8080/v1/models` — OpenAI- and Anthropic-compatible API.
 5. **Video input** needs the FFmpeg *shared* DLLs beside `basalt-vision.exe`
    (avcodec-63, avformat-63, avutil-61, avdevice-63, avfilter-12, swresample-7, swscale-10 —
@@ -63,16 +64,18 @@ Qwen4-35B-A3B activates ~3.5B parameters per token, and the recipe leans into ev
 advantage upstream Basalt already has:
 
 1. **NVFP4 weights end to end** — the card reads half the bytes per parameter of an int8-class quant.
-   Decode is weight-read-bound (87% of the decode window is pure GPU verify time; the entire host
-   pipeline is ~0.5 ms of 8.4 ms), so lighter weights *are* the speed.
+   Decode is weight-read-bound: in the engine's own profile, 87% of each decode verify-window
+   (~8.4 ms producing ~2.3 accepted tokens) is pure GPU verification and the entire host pipeline
+   is ~0.5 ms of it (evidence/provenance-notes.md), so lighter weights *are* the speed.
 2. **Hybrid drafting** — upstream's `dmtp` default: MTP drafts the first token, the in-pack DFlash 2
    section drafts the block behind it. Uniform tool-call-shaped output reaches very high draft
    acceptance (93.3% on the production struct fixture), which is why that workload decodes at ~810.
    The absence of a `drafter` key in the config is deliberate: pure-MTP won an early experiment but
    did not survive production-like sampled fixtures and was reverted.
 3. **nvfp4 KV cache** — 7.0 KB/token against int8's 11.8. In a same-harness experiment series an
-   int8-KV row measured slower than the nvfp4 row (291.9 vs 358.1 agentic tok/s, both with the
-   MTP drafter) — the nvfp4 kernels are fast, not just small. It is also what makes 262k context
+   int8-KV row measured slower than the nvfp4 row (coding 291.9 vs 358.1, agentic 283.7 vs 357.6
+   tok/s, both rows with the MTP drafter — excerpt in `evidence/kv-format-comparison.md`) — the
+   nvfp4 kernels are fast, not just small. It is also what makes 262k context
    practical on 16 GB next to vision transients and 8 request slots.
 4. **`vision: dynamic`** — the encoder weights wait in RAM between media requests; vision costs no
    persistent VRAM.
@@ -100,8 +103,9 @@ Compare the fixture row (struct 809.8): fixture methodology strips TTFT and cont
 lands above e2e for the same shape. Both are honest; cite fixtures for config comparisons, e2e for
 user-facing latency expectations.
 
-**Prefill** — unique cache-defeating 16k prompts, production config: **11,557 / 18,994 / 18,673
-tok/s** across three consecutive runs (first run colder). Ingest rate holds at ~18-20k tok/s all
+**Prefill** — unique cache-defeating 16k prompts, production config: 11,557 tok/s on the coldest
+first run, then **18.4-19.0k tok/s warm** across five subsequent runs in two sessions (raw lines in
+`evidence/verify-measurements-rtx5080.log`). Ingest rate holds at ~18-20k tok/s all
 the way to half a million tokens — see the depth table.
 
 **Concurrency — cache-warm continuation decode, unique prompt per slot:**
@@ -136,7 +140,10 @@ deep context** — the sweet spot is depth-dependent, not a single number.
 Reading this table honestly:
 
 - Decode at depth holds up well — 225-268 tok/s at the 262k production cap is genuinely close to
-  shallow speed.
+  shallow speed. A disclosure belongs here: an earlier measurement attempt at this same depth,
+  taken on a server degraded by two wedged extreme-context probes, read 27.6 / 159.6 / 213.5 tok/s —
+  visible in `evidence/depth-measurements-rtx5080.log`. The table's numbers come from a fresh
+  healthy server; server state matters enormously at depth, which is itself part of the story.
 - Ingest rate is roughly linear at ~18-20k tok/s through 527k. There is no evidence of superlinear
   prefill *compute* cost in this range — an earlier version of this document claimed otherwise and
   was wrong.
@@ -148,8 +155,9 @@ Reading this table honestly:
   extended period. This mechanism is inferred from the engine's documented design plus the observed
   pattern; it was not directly measured during the failure.
 - The deep rows past 262k used a test-only config with `max-context` raised to 1,048,576 — **not**
-  the shipped config, and not a recommended change: raising the cap gains nothing practical, as the
-  failure row shows. A probe at exactly 1M tokens was rejected outright (prompt plus generation
+  the shipped config, and not a recommended change. Even where the deep probes worked they were
+  flaky: the successful 527k ingest was preceded by a failed attempt at the same size during the
+  unstable session (visible in the depth log), and the failure row shows where it ends. A probe at exactly 1M tokens was rejected outright (prompt plus generation
   exceeds the architectural position ceiling) — the ceiling claim rests on the ~870k behavior, not
   that rejection.
 - The recipe's 262,144 production cap sits comfortably inside the practical envelope.
