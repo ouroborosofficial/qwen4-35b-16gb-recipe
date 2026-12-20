@@ -1,0 +1,19 @@
+prefill16k run0: 15882 tok in 1.37s = 11557 tok/s
+prefill16k run1: 15882 tok in 0.84s = 18994 tok/s
+prefill16k run2: 15882 tok in 0.85s = 18673 tok/s
+shallow2k n=1: ctx=2160 per-slot [320.9] aggregate 320.8 tok/s wall 1.2s
+shallow2k n=2: ctx=2160 per-slot [235.0, 233.5] aggregate 466.9 tok/s wall 1.7s
+shallow2k n=4: ctx=2160 per-slot [157.3, 168.6, 165.0, 162.3] aggregate 629.3 tok/s wall 2.5s
+shallow2k n=8: ctx=2160 per-slot [113.3, 107.6, 111.7, 115.9, 114.3, 109.9, 111.7, 121.1] aggregate 860.9 tok/s wall 3.7s
+uniform-struct run0: 3000 tok in 4.12s = 728 tok/s e2e
+uniform-struct run1: 3000 tok in 3.81s = 788 tok/s e2e
+varied-struct run0: 3000 tok in 7.56s = 397 tok/s e2e
+varied-struct run1: 3000 tok in 8.32s = 361 tok/s e2e
+prefill16k run0: 15882 tok in 0.84s = 18989 tok/s
+prefill16k run1: 15882 tok in 0.86s = 18448 tok/s
+prefill16k run2: 15882 tok in 0.86s = 18543 tok/s
+prose-cold: 2000 tok in 9.02s = 222 tok/s e2e
+deep245 setup: 258191 tok in 12.72s = 20304 tok/s ingest
+deep245 continuation run0: ctx~258215 decode 400 tok in 1.49s = 268 tok/s e2e
+deep245 continuation run1: ctx~258435 decode 400 tok in 1.61s = 249 tok/s e2e
+deep245 continuation run2: ctx~258655 decode 400 tok in 1.78s = 225 tok/s e2e

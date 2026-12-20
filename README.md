@@ -1,52 +1,40 @@
-# Qwen4-35B-A3B at 300-850 tok/s on a single 16 GB GPU
+# Qwen4-35B-A3B at 300-810 tok/s on a single 16 GB GPU
 
 **A production-measured recipe for running Qwen4-35B-A3B with full image and video input on one
 16 GB consumer GPU** — upstream [Basalt](https://github.com/jesdga95/basalt), NVIDIA Blackwell,
 host RAM as an expert tier. No cloud, no multi-GPU, no quantization beyond what the model ships.
 
-Two sets of numbers below, both measured on the reference host: the **production config** exactly as
-shipped in this repo (nvfp4 KV, 262k context — the realistic daily-driver numbers), and the
-**standardized community-bench row** (fixed int8 preset, reviewable in
-[upstream PR #3617](https://github.com/jesdga95/basalt/pull/3617), mirrored in
-[`evidence/community-run-rtx5080.json`](evidence/community-run-rtx5080.json)) so the hardware is
-comparable against everyone else's submissions.
+Two measurement methodologies appear throughout, and they answer different questions — both are used
+and labeled:
 
-| measure | production config | standardized bench |
+- **`basalt-bench` seeded fixtures** measure decode-phase speed on controlled content distributions.
+  They are the right numbers for comparing configurations or hardware. Production fixture results:
+  conv 370.1 / struct 809.8 / prose 297.8 tok/s (draft acceptance 60.9 / 93.3 / 50.6%).
+- **End-to-end wall-clock** is what a user experiences per request, TTFT and content variance
+  included. It is always lower than the fixture number for the same workload.
+
+The standardized community-bench row (fixed int8-KV preset for cross-submitter comparability) is in
+[upstream PR #3617](https://github.com/jesdga95/basalt/pull/3617), mirrored in
+[`evidence/community-run-rtx5080.json`](evidence/community-run-rtx5080.json). All other raw
+measurement logs are in [`evidence/`](evidence/).
+
+| measure | production config | standardized bench (int8 preset) |
 |---|---:|---:|
-| decode, conversational | **370 tok/s** | 363.3 tok/s |
-| decode, structured/JSON | **810 tok/s** | 846.9 tok/s |
-| decode, prose | **298 tok/s** | 302.0 tok/s |
-| prefill, 16k prompt | **~15,000-20,000 tok/s** | 13,691 tok/s |
-| prefill, 64k prompt | — | 18,332 tok/s |
-| concurrency, 8 parallel slots | **887 tok/s aggregate** (wall-clock) | — |
+| decode, conversational (fixture) | **370.1 tok/s** | 363.3 tok/s |
+| decode, structured/JSON (fixture) | **809.8 tok/s** | 846.9 tok/s |
+| decode, prose (fixture) | **297.8 tok/s** | 302.0 tok/s |
+| prefill, 16k unique prompts | **~19,000 tok/s warm** (11.6k first run) | 13,691 tok/s |
+| prefill, 64k | — | 18,332 tok/s |
+| concurrency, 8 parallel slots shallow | **861 tok/s aggregate** | — |
 | production context | **262,144 tokens** | (bench preset: 66k) |
 | modalities | text + image + video | |
 | pack | 34.4 GB NVFP4 (heretic abliterated, DFlash2 in-pack) | |
 | memory after load | ~15.1 GiB VRAM + ~23 GiB RAM working set | |
 
-**Production config** decode rows are measured with `basalt-bench`'s seeded fixtures against the exact
-config in this repo (nvfp4 KV, hybrid drafting) — conv 370.1 / struct 809.8 / prose 297.8, draft
-acceptance 60.9% / 93.3% / 50.6%. In user-visible wall-clock terms that lands: sustained long
-generations ~300-325 tok/s end-to-end, warm short turns 370-400, tool-call-shaped bursts past 800.
-The **standardized bench** row uses the fixed comparability preset (int8 KV forced, 66k context):
-[upstream PR #3617](https://github.com/jesdga95/basalt/pull/3617), [raw row](evidence/community-run-rtx5080.json).
-The two methodologies agree within noise — the production config is not faster on paper because the
-fixture distributions, not the KV format, dominate decode; prefill is where nvfp4 pulls ahead.
-
-**Production config** = the `basalt_config.json` in this repo: nvfp4 KV, hybrid drafting, 262k context —
-measured 2026-12-20 on the reference host, end-to-end request wall-clock including TTFT.
-**Standardized bench** = the fixed-preset community row (int8 KV forced for cross-submitter
-comparability): [upstream PR #3617](https://github.com/jesdga95/basalt/pull/3617),
-[raw row](evidence/community-run-rtx5080.json). Production numbers are *higher* than the bench row
-because nvfp4 KV is faster than the bench-mandated int8 — see below.
-
-Structured decode is workload-dependent because drafting is: acceptance rises with content
-predictability. Uniform tool-call-shaped output (the agentic-workload shape) is the fast end;
-varied creative JSON is the slow end; the bench's standardized distribution sits above both.
-Prose/conversational decode does not benefit as much from drafting and sits at ~300 regardless.
-
-Validated 2026-12-20 on: RTX 5080 16 GB (360 W), Ryzen 9 9950X3D, 62 GiB RAM, Windows 11,
-upstream Basalt v0.10.0-class binary.
+Production and bench decode rows overlap within noise — the fixture distributions dominate decode
+speed, not the KV format. The bench row's value is cross-hardware comparability, not a ceiling on
+what the production config does. Validated 2026-12-20 on: RTX 5080 16 GB (360 W), Ryzen 9 9950X3D,
+62 GiB RAM, Windows 11, upstream Basalt v0.10.0-class binary.
 
 ## Quickstart
 
@@ -54,8 +42,8 @@ upstream Basalt v0.10.0-class binary.
    (Blackwell GPU, current driver, CUDA runtime per upstream docs; `basalt.exe doctor` checks the machine).
 2. **Get the pack** — [`sandpies/Qwen4-35B-A3B-Heretic-Calib-NVFP4-Basalt`](https://huggingface.co/sandpies/Qwen4-35B-A3B-Heretic-Calib-NVFP4-Basalt),
    34.40 GB, SHA-256 `abe9b29fbe07f4d69e0678239bbdd74ed34b48e6bf939c072e7f0351874b5a12`
-   (verified against the production copy). The official non-abliterated conversion measures
-   identically in the hard-coding harness if you prefer it.
+   (verified against the production copy). The official non-abliterated conversion measures at
+   parity in the hard-coding harness (57/73 vs 56/73) if you prefer it.
 3. **Copy [`basalt_config.json`](basalt_config.json)** from this repo, fix the model path, serve:
 
    ```sh
@@ -78,85 +66,99 @@ advantage upstream Basalt already has:
    Decode is weight-read-bound (87% of the decode window is pure GPU verify time; the entire host
    pipeline is ~0.5 ms of 8.4 ms), so lighter weights *are* the speed.
 2. **Hybrid drafting** — upstream's `dmtp` default: MTP drafts the first token, the in-pack DFlash 2
-   section drafts the block behind it. Uniform tool-call-shaped output hits very high draft
-   acceptance (93.3% measured on the production fixture), which is why tool-call-shaped traffic decodes at 800+. Pure-MTP was measured and reverted as
-   fixture-specific; the absence of a `drafter` key in the config is deliberate.
-3. **nvfp4 KV cache** — 7.0 KB/token against int8's 11.8, and *faster than int8 in direct measurement*
-   on this engine/card, not merely smaller. It is what makes 262k context practical on 16 GB next to
-   vision transients and 8 request slots. Do not "upgrade" to int8 — it is the slower choice here.
+   section drafts the block behind it. Uniform tool-call-shaped output reaches very high draft
+   acceptance (93.3% on the production struct fixture), which is why that workload decodes at ~810.
+   The absence of a `drafter` key in the config is deliberate: pure-MTP won an early experiment but
+   did not survive production-like sampled fixtures and was reverted.
+3. **nvfp4 KV cache** — 7.0 KB/token against int8's 11.8. In a same-harness experiment series an
+   int8-KV row measured slower than the nvfp4 row (291.9 vs 358.1 agentic tok/s, both with the
+   MTP drafter) — the nvfp4 kernels are fast, not just small. It is also what makes 262k context
+   practical on 16 GB next to vision transients and 8 request slots.
 4. **`vision: dynamic`** — the encoder weights wait in RAM between media requests; vision costs no
-   persistent VRAM. Video ingestion is real: server-side decode, correct temporal ordering, 18 px
-   screen text reads correctly at `fps: 0.5`.
+   persistent VRAM.
 5. **RAM and CPU as a tier, not a bottleneck** — experts that do not fit on the card evaluate on the
    host in parallel with GPU compute. This is why the hardware table below lists the CPU and SSD as
    part of the serving system.
 
-## Measured detail: decode shapes, prefill, concurrency
+## Measured detail: decode shapes, prefill, concurrency, depth
 
-Decode speed on this engine is **draft-acceptance-bound**: the seeded-fixture measurement (the same
-methodology the community table uses) against the exact production config:
+All measurements 2026-12-20 on the reference host; raw logs in `evidence/`. Methodology disclosures
+that apply throughout this section: filler content is repetitive technical prose (which inflates
+draft acceptance relative to real workloads — treat these as throughput-envelope numbers, not task
+quality); per-slot figures are end-to-end wall-clock of the measured request including its TTFT;
+generation lengths of 300-400 tokens are short windows and carry scheduling jitter.
 
-| fixture | tok/s | acceptance | draft len | what it maps to |
-|---|---:|---:|---:|---|
-| conv | **370.1** | 60.9% | 2.94 | conversational/reasoning turns |
-| struct | **809.8** | 93.3% | 6.92 | JSON, tool calls, schema-dominant agentic workload |
-| prose | **297.8** | 50.6% | 2.08 | free-flowing writing — hardest to speculate |
+**Decode by content shape** (end-to-end wall-clock, single user, fresh logged measurements):
 
-Independent end-to-end spot checks (plain HTTP requests, wall-clock including TTFT, arbitrary
-naturalistic content) land consistently lower than the fixture numbers — TTFT and content variance
-are real costs a user experiences: sustained long generations ~285-325 tok/s e2e, uniform
-tool-call-shaped JSON ~677-690 e2e. Quote fixture numbers when comparing configurations or hardware,
-wall-clock numbers when sizing user-facing latency. Both are honest; they answer different questions.
+| workload shape | tok/s e2e | notes |
+|---|---:|---|
+| uniform tool-call-shaped JSON, 3000 tokens | **728 / 788** | near-deterministic content — drafting shines |
+| varied-content JSON (city records), 3000 tokens | **361 / 397** | schema predictable, values not |
+| cold longform prose, 2000 tokens | **222** (single sample) | TTFT + unpredictable content |
 
-**Prefill** (16k unique prompts, cache-defeating): 14,946 / 19,248 / 20,091 tok/s cold→warm.
-For comparison the standardized bench measured 13,691 tok/s at 16k with int8 KV — the production
-nvfp4 cache prefills *faster* than the bench-mandated int8 configuration.
+Compare the fixture row (struct 809.8): fixture methodology strips TTFT and controls content, so it
+lands above e2e for the same shape. Both are honest; cite fixtures for config comparisons, e2e for
+user-facing latency expectations.
 
-**Concurrency ladder — shallow context** (uniform parallel requests, <500 tokens context per slot,
-wall-clock aggregate):
+**Prefill** — unique cache-defeating 16k prompts, production config: **11,557 / 18,994 / 18,673
+tok/s** across three consecutive runs (first run colder). Ingest rate holds at ~18-20k tok/s all
+the way to half a million tokens — see the depth table.
 
-| parallel slots | per-slot tok/s | aggregate tok/s |
-|---:|---:|---:|
-| 1 | 287 | 287 |
-| 2 | 242-258 | 483 |
-| 4 | 151-160 | 602 |
-| 8 | 111-123 | **887** |
+**Concurrency — cache-warm continuation decode, unique prompt per slot:**
 
-**Concurrency at realistic agentic depth** — each slot carrying a full conversation, cache-warm
-continuation decode, measured 2026-12-20:
+| parallel slots | ~2k ctx/slot | 32k ctx/slot | 64k ctx/slot |
+|---:|---:|---:|---:|
+| 1 | 321 | 285 | 278 |
+| 2 | 467 | 398 | 350 |
+| 4 | 629 | 532 | **460** |
+| 8 | **861** | 671 | 398 ⚠ |
 
-| parallel slots | 32k ctx/slot per-slot | 32k aggregate | 64k ctx/slot per-slot | 64k aggregate |
-|---:|---:|---:|---:|---:|
-| 1 | 285 | 285 | 278 | 278 |
-| 2 | 199-227 | 398 | 175-177 | 350 |
-| 4 | 133-155 | **532** | 115-128 | **460** |
-| 8 | 84-102 | 671 | 50-52 | 398 ⚠ |
+(aggregates, tok/s; per-slot rates and run detail in `evidence/` — the 32k/64k rungs used a separate
+earlier harness run with identical methodology)
 
-The ⚠ row is the honest warning: at 64k×8 the aggregate *drops below the 4-slot number* — 540k
-resident tokens of KV squeeze the expert cache past the knee. **4 parallel deep-context agents is the
-practical sweet spot**; 8 shallow agents is fine; 8 deep agents is worse than 4.
+The ⚠ row is the honest warning: at 64k×8 the aggregate *drops below the 4-slot number*. 540k
+resident tokens of KV occupy memory that would otherwise hold hot experts (the engine's elastic-KV
+design trades expert-cache capacity for KV as conversations deepen — see the depth section), and
+throughput suffers. The practical shape of the machine: **8 slots fine for shallow work, 4 slots at
+deep context** — the sweet spot is depth-dependent, not a single number.
 
-**Single-stream decode at depth** — one conversation, measured cache-warm continuation:
+**Single-stream at depth** — one conversation, cache-warm continuation decode:
 
-| context depth | decode tok/s | ingest wall-clock |
-|---:|---:|---:|
-| shallow (<1k) | ~285-292 | — |
-| 33,801 | 285.5 | 1.8 s |
-| 67,505 | 277.6 | 3.1 s |
-| 258,202 (production cap) | **213.5** | 12.9 s |
-| 526,822 | **221.3** | 29.8 s |
-| ~870,000+ | **fails** | ingest cost blows up superlinearly; server dropped the request after ~20 min |
+| context depth | decode tok/s e2e | ingest wall-clock | config |
+|---:|---:|---:|---|
+| shallow | ~285-321 | — | production |
+| 33,801 | 285.5 | 1.8 s | production |
+| 67,505 | 277.6 | 3.1 s | production |
+| ~258,000 (production cap) | **268 / 249 / 225** (3 consecutive runs) | 12.7 s for 258k tokens | production |
+| 526,822 | 221.3 | 29.8 s | ⚠ raised-cap test config |
+| ~870,000 | **did not complete** | server dropped the connection | ⚠ raised-cap test config |
 
-Decode at depth holds remarkably — sparse attention keeps half a million tokens cheap to *read*.
-The wall is **ingest cost**, not decode: prefill attention compute grows superlinearly with depth, and
-past ~500k the ingestion time explodes. The recipe's 262,144 production cap sits comfortably inside
-the practical envelope; the checkpoint's 1M architectural ceiling is not practically reachable on
-this machine, exactly as the caveats warned. The deep probes past 262k used a test-only raised
-`max-context` — not the shipped config.
+Reading this table honestly:
 
-**Real agentic ingestion** in production loops measures higher still — up to ~22,000 tok/s effective —
-because agentic turns reuse most of the prior prompt and the engine's prefix cache does the rest.
-That figure is cache-assisted by design; the cold numbers above are the honest floor.
+- Decode at depth holds up well — 225-268 tok/s at the 262k production cap is genuinely close to
+  shallow speed.
+- Ingest rate is roughly linear at ~18-20k tok/s through 527k. There is no evidence of superlinear
+  prefill *compute* cost in this range — an earlier version of this document claimed otherwise and
+  was wrong.
+- Past ~530k the picture changes qualitatively, and the best-supported explanation is memory, not
+  compute: the engine's elastic KV gives expert-cache capacity away to KV cells as a conversation
+  deepens (this trade is documented in the engine source). At ~870k the resident KV crowds the expert
+  cache toward its floor, forcing expert streaming over the host link — throughput collapses
+  progressively, and in the measured run the server ultimately dropped the connection after an
+  extended period. This mechanism is inferred from the engine's documented design plus the observed
+  pattern; it was not directly measured during the failure.
+- The deep rows past 262k used a test-only config with `max-context` raised to 1,048,576 — **not**
+  the shipped config, and not a recommended change: raising the cap gains nothing practical, as the
+  failure row shows. A probe at exactly 1M tokens was rejected outright (prompt plus generation
+  exceeds the architectural position ceiling) — the ceiling claim rests on the ~870k behavior, not
+  that rejection.
+- The recipe's 262,144 production cap sits comfortably inside the practical envelope.
+
+**Real agentic ingestion** in production loops measures higher than cold prefill — previously
+observed up to ~22,000 tok/s effective — because agentic turns reuse most of the prior prompt and
+the engine's prefix cache does the rest. That figure is cache-assisted by design and comes from
+earlier production observation, not the controlled harness; the cold numbers above are the honest
+floor.
 
 ## The config, annotated
 
@@ -181,36 +183,38 @@ That figure is cache-assisted by design; the cold numbers above are the honest f
 
 | key | why |
 |---|---|
-| `kv: nvfp4` | the context enabler — see above |
-| `max-context: 262144` | a per-conversation cap, not a static allocation; the KV pool is elastic. The checkpoint's 1M architectural ceiling is measured-impractical on 16 GB (ingest cost blows up — see depth table) and not claimed |
+| `kv: nvfp4` | smaller and measured faster than int8 here — see "Why it is this fast" |
+| `max-context: 262144` | a per-conversation cap inside the practical envelope verified above. The checkpoint's 1M architectural ceiling is not practically usable on this machine — see the depth table |
 | `vision: dynamic` | vision without persistent VRAM cost |
 | `ple-io: direct` | reads the n-gram embedding table from SSD instead of pinning +10.7 GiB in RAM |
-| `max-running: 8` | the measured concurrency endpoint — agent parallelism, not multi-tenant serving |
+| `max-running: 8` | the measured concurrency endpoint — agent parallelism, not multi-tenant serving. Note the depth caveat: at deep context 4 slots outperform 8 |
 | `video-max-tokens: 4096` | caps one video's token budget; server rescales frames to fit. For screen recordings pass `fps: 0.5` in the `video_url` part — more pixels per frame, small text survives |
-| absent: `drafter`, `spec` | the upstream hybrid default at window 8 is the measured winner |
+| absent: `drafter`, `spec` | the upstream hybrid default is the measured production choice |
 
 ## Minimum hardware — read before you download 34 GB
 
 | resource | reference host | floor | why |
 |---|---:|---:|---|
-| VRAM | 16 GiB | ~12 GiB (est.) | measured 15.1 GiB after load at this config; less means fewer expert slots and KV headroom — degrades gracefully but slows |
-| RAM | 62 GiB | **32 GiB workable**, 48+ recommended | ~23 GiB working set at this config |
+| VRAM | 16 GiB | ~12 GiB (est., untested) | measured 15.1 GiB after load at this config; less means fewer expert slots and KV headroom — degrades gracefully but slower |
+| RAM | 62 GiB | **32 GiB plausibly workable, untested** — 48+ recommended | ~23 GiB working set at this config. A 32 GiB host has not been measured; expect the vision transients and OS overhead to make it tight |
 | CPU | 9950X3D | modern 8+ cores | host experts ride in parallel with the GPU; a slow CPU caps concurrency more than solo speed |
 | storage | NVMe | NVMe | the pack is memory-mapped; the n-gram table reads per-token rows from disk by design |
-| host link | PCIe 4.0 x16 | PCIe 3.0 x16 tolerable | 28.8 GB/s measured host-to-device |
+| host link | PCIe 4.0 x16 | PCIe 3.0 x16 tolerable | 28.9 GB/s measured host-to-device |
 
-This recipe fits 32 GB RAM hosts. The companion Mistral 5 Nano EXL3 recipe (95B-class,
-quality-per-memory tier) does **not** — its pinned expert pool alone exceeds 32 GB.
+This recipe is the more RAM-friendly of the two companion recipes. The Mistral 5 Nano EXL3 recipe
+(95B-class, quality-per-memory tier) does **not** fit 32 GB RAM at interactive speed — its pinned
+expert pool alone exceeds that.
 
 ## What not to copy blindly
 
 | tempting change | why not |
 |---|---|
-| force pure MTP because an older note says it won | did not survive production-like sampled fixtures — hybrid is the measured choice |
-| switch KV to int8 "for quality" | larger *and slower* here; a standardized comparison preset's int8 numbers are not this recipe |
-| disable or aggressively tune adaptive expert swaps | measured to collapse concurrency behavior |
+| force pure MTP because an older note says it won | it did not survive production-like sampled fixtures — the hybrid default is the measured production choice |
+| switch KV to int8 "for quality" | larger *and slower* in the same-harness comparison; a standardized bench preset's int8 numbers are a comparison artifact, not a recommendation |
+| disable or aggressively tune adaptive expert swaps | measured to collapse performance/concurrency behavior in the experiment series |
 | lower `video-max-tokens` below 4096 | diminishing returns — remaining cost is fixed vision-side work while quality margin shrinks |
 | copy the recipe without the host tier | this is not a pure-VRAM deployment — RAM, CPU, SSD and the host link are part of the measured system |
+| raise `max-context` toward 1M | measured pointless — see the depth table: the cap is not the binding constraint, memory crowding is |
 
 ## Honest limitations
 
@@ -220,14 +224,22 @@ quality-per-memory tier) does **not** — its pinned expert pool alone exceeds 3
 - The heretic abliteration measures **parity** in the hard-coding harness (57/73 vs 56/73 official)
   with zero refusals on the validation corpus — narrow evidence, not a universal quality ranking.
   Validate refusal/safety posture for your own use case.
-- Numbers are single-user focused workload at production sampling on the reference host — real
-  measurements, not guaranteed minimums for every RTX 5080 system.
-- Concurrency was measured through eight running requests. Do not extrapolate beyond that endpoint.
+- Numbers are single-user focused workload on the reference host — real measurements, not guaranteed
+  minimums for every RTX 5080 system.
+- Concurrency was measured through eight running requests. Do not extrapolate beyond that endpoint,
+  and mind the depth dependence in the concurrency table.
+- The throughput-envelope measurements use repetitive filler content, which inflates draft acceptance
+  relative to real workloads; the decode-by-shape table with naturalistic prompts is the closer guide
+  to real experience.
+- The 18 px screen-text video validation used **synthetic flat-background screen recordings**;
+  real-world footage was not tested. Video quality depends on content.
 - The community-preset row uses int8 KV and 66k context because the preset is fixed for
-  cross-submitter comparability. Production nvfp4 measures faster — the bench row understates
-  what this recipe actually does.
-- Deep-concurrency numbers are cache-warm continuation decode on repetitive-ish filler content;
-  they measure the engine's throughput envelope, not task quality at depth.
+  cross-submitter comparability — it is not the production configuration.
+- The deep-context failure analysis (memory crowding) is inferred from the engine's documented
+  design and the observed pattern, not directly measured. Treat it as the best-supported explanation,
+  not proof.
+- GB vs GiB: the pack is 34.4 GB decimal (~32 GiB); the engine log's "loading 29.3 GiB" is the
+  mapped portion. Both are correct in their own units.
 
 ## Links
 
