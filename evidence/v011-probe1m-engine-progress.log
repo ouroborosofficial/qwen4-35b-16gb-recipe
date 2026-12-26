@@ -1,0 +1,29 @@
+﻿[server] legend   pp=prompt read  tg=generation  c=cached  acc=drafts accepted  dl=tokens per window  hit=expert cache  pcie=routed experts over PCIe
+[server] ready    http://127.0.0.1:8080/v1  openai+anthropic  stats http://127.0.0.1:8080/
+[server] qwen4-35b-a3b-ud-q4_k_xl  kv=nvfp4 ctx=1048576 ple-io=direct max-running=2 verify-window=32 temp=1.0 top_p=0.95 top_k=20 vision=gpu0
+[server] engine log: C:\Users\Work\.cache\basalt\05e34d4c393d2ab8\engine.log
+[server] planning weight allocation
+[server] auto     ram-experts=17.2GB pool-affinity=auto pool=15
+[server] ram      floor 5.2 GiB (0.0 file cache) of 48.1 GiB free, RAM copy target 6.4 GiB
+[server] placed   cuda0 12.8GiB 4.6s
+[server] placed   ram 17.4GiB 7.0s
+[server] loaded   30.1GiB 9.1s  cuda0=12.7GiB ram=17.4GiB
+[server] kv       0.1/9.6GiB cuda0 elastic slots=2 ceiling=1399552
+[server] slots    slots 2 × up to 1048576 ctx, others queue
+[server] weights  loaded, ctx=1048576 images=on
+[server] video    on, FFmpeg 9 (libavformat 63.16.100) from D:\tools\src\basalt-upstream\bin\avformat-63.dll
+[server] s1 read  pp=111104/979881 22201t/s 6s
+[server] s1 read  pp=224768/979881 20957t/s 11s
+[server] s1 read  pp=319488/979881 19938t/s 17s
+[server] s1 read  pp=414208/979881 19003t/s 23s
+[server] s1 read  pp=508928/979881 18155t/s 29s
+[server] s1 read  pp=584704/979881 17535t/s 34s
+[server] s1 read  pp=660480/979881 16956t/s 40s
+[server] s1 read  pp=736256/979881 16405t/s 46s
+[server] s1 read  pp=812032/979881 15884t/s 52s
+[server] s1 read  pp=887808/979881 15394t/s 58s
+[server] s1 read  pp=944640/979881 15042t/s 64s
+[server] live | s1 tg=1/30 | total --
+[server] s1 done  pp=979881/0c 66.1s 14827t/s  tg=11 48.6t/s acc=42% dl=1.8  ttft=67.0s  end=stop  hit=44.1%  pcie=0.0%
+[server] live | s1 tg=308/400 164.1t/s | total 164t/s
+[server] s1 done  pp=979912/979891c 0.1s  tg=400 164.9t/s acc=47% dl=1.8  ttft=0.1s  end=length  hit=79.4%  pcie=0.0%

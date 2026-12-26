@@ -1,0 +1,63 @@
+=== 0. /v1/models ===
+{
+  "id": "qwen4-35b-a3b-ud-q4_k_xl",
+  "object": "model",
+  "created": 1798284229,
+  "owned_by": "basalt",
+  "source": "preset",
+  "status": {
+    "value": "loaded"
+  },
+  "asleep": false,
+  "meta": {
+    "n_ctx": 262144
+  },
+  "architecture": {
+    "input_modalities": [
+      "text",
+      "image",
+      "video"
+    ],
+    "output_modalities": [
+      "text"
+    ]
+  },
+  "reasoning": {
+    "supported_efforts": [
+      "max",
+      "high",
+      "low",
+      "none"
+    ],
+    "default_effort": "high"
+  },
+  "kv": {
+    "supported": [
+      "fp16",
+      "int8",
+      "nvfp4",
+      "k8v4",
+      "k8v5"
+    ],
+    "default": "fp16",
+    "experimental": [
+      "k8v5"
+    ]
+  },
+  "basalt": {
+    "gpus": 1,
+    "gpu_ids": [
+      0
+    ],
+    "kv": "nvfp4",
+    "slots": 8,
+    "video": true
+  },
+  "context_length": 262144
+}
+=== 6. DEEP SINGLE-STREAM ~258K + NEEDLE RETRIEVAL ===
+deep245 needle: 258234 tok in 12.72s = 20303 tok/s ingest | needle_hit=True | reply='CANARY-7391-QUARTZ'
+deep245 continuation run0: ctx~258270 decode 400 tok in 1.47s = 272 tok/s e2e engine_tg=286
+deep245 continuation run1: ctx~258695 decode 400 tok in 1.54s = 260 tok/s e2e engine_tg=269
+deep245 continuation run2: ctx~259120 decode 400 tok in 1.46s = 273 tok/s e2e engine_tg=291
+=== PASS 2 (DEEP245) COMPLETE ===

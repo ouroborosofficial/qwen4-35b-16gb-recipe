@@ -1,0 +1,3 @@
+probe1m_v011: submitting ~980k-token ingest at 15:25:25
+probe1m_v011: INGEST COMPLETE 979881 tokens in 67.45s = 14527 tok/s e2e (engine_pp=14827) | needle_hit=True | reply='ORBIT-9942-BASALT'
+probe1m_v011: decode at depth (979912 ctx) 400 tok in 2.58s = 154.8 tok/s e2e (engine_tg=164.9)
