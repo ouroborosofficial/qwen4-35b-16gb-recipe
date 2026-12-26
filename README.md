@@ -281,4 +281,4 @@ expert pool alone exceeds that.
 - upstream engine: <https://github.com/jesdga95/basalt>
 - community-bench row PR: <https://github.com/jesdga95/basalt/pull/3617>
 - pack: <https://huggingface.co/sandpies/Qwen4-35B-A3B-Heretic-Calib-NVFP4-Basalt>
-- companion recipe (Mistral 5 Nano EXL3, 95B on 16 GB): <https://github.com/ouroborosofficial/basalt/blob/mistral5-nvfp4-kv/docs/mistral5-exl3-16gb-recipe.md>
+- companion recipe (Mistral 5 Nano Heretic EXL3, 95B + vision + 512K on 16 GB, Basalt v0.11+): <https://github.com/ouroborosofficial/basalt/blob/mistral5-v011-exl3-nvfp4/docs/mistral5-exl3-16gb-recipe.md>
