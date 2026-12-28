@@ -1,3 +1,9 @@
+> [!IMPORTANT]
+> **MOVED -> [`ouroborosofficial/Nest-LLM` (`recipe/qwen4-35b-16gb`)](https://github.com/ouroborosofficial/Nest-LLM/tree/recipe/qwen4-35b-16gb)**
+>
+> All Ouroboros Blackwell engine changes and 16 GB recipes have been consolidated into **[`ouroborosofficial/Nest-LLM`](https://github.com/ouroborosofficial/Nest-LLM)** (with a clean Hardware Flowchart Hub on `main` and dedicated `recipe/*` branches). This repository remains live so existing links keep working.
+---
+
 # Qwen4-35B-A3B at 406–1,622 tok/s on a single 16 GB GPU
 
 **Download the quant:** [sandpies/Qwen4-35B-A3B-Heretic-Calib-NVFP4-Basalt](https://huggingface.co/sandpies/Qwen4-35B-A3B-Heretic-Calib-NVFP4-Basalt) — 34.4 GB, GPTQ-calibrated NVFP4 weights (KLD 0.0467 vs BF16, 93% top-1, PPL ratio 0.999), DFlash2 drafting in-pack, Heretic abliterated (0/5 refusals), the pack this recipe was measured on. Sibling abliteration variants from the same pipeline — [OpenUncensored](https://huggingface.co/sandpies/Qwen4-35B-A3B-OpenUncensored-Calib-NVFP4-Basalt) and [Unbound](https://huggingface.co/sandpies/Qwen4-35B-A3B-Unbound-Calib-NVFP4-Basalt) — share the exact architecture and in-pack DFlash2 weights, so every performance number here carries over; only behavior differs. The upstream author's [official non-abliterated conversion](https://huggingface.co/jesdga/Qwen4-35B-A3B-Basalt) measures at parity in the hard-coding harness if you prefer it.
